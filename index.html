@@ -3,205 +3,452 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Carte d'invitation AR</title>
+<title>Sous le balanzan · Carte AR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Rubik:wght@500;800&display=swap" rel="stylesheet">
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#12183f;font-family:Arial,Helvetica,sans-serif;color:#fff}
+  :root{--aub:#55415D;--nuit:#1b1224;--creme:#F8F3EA;--or:#F9D58B;--lav:#C3A5C7;--argile:#B85D3B;--ink:#2B1B3D;--muted:#6B5A70}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--nuit);font-family:'Lato',system-ui,sans-serif;color:var(--creme);-webkit-tap-highlight-color:transparent}
   #ar{position:fixed;inset:0}
-  .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#12183f;z-index:10;text-align:center;padding:24px}
-  .screen h1{margin:0;font-size:28px;color:#ffb300}
-  .screen p{margin:0;max-width:320px;line-height:1.4;opacity:.9}
-  button{font:bold 18px Arial;border:0;border-radius:28px;padding:14px 28px;background:#ffb300;color:#12183f;cursor:pointer}
+  button{font:800 15px 'Rubik',system-ui,sans-serif;border:0;border-radius:999px;padding:13px 22px;cursor:pointer;background:var(--or);color:var(--ink);touch-action:manipulation}
+  button.ghost{background:transparent;color:var(--creme);border:1.6px solid var(--creme);font-weight:500}
   button:disabled{opacity:.5}
-  #hud{position:fixed;left:0;right:0;bottom:0;z-index:5;display:none;flex-direction:column;align-items:center;gap:10px;padding:14px 14px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(18,24,64,.92))}
-  #info{font-size:16px;text-align:center;min-height:22px}
-  #btns{display:flex;gap:10px}
-  #btns button{font-size:15px;padding:11px 18px}
-  #scan{position:fixed;top:14px;left:0;right:0;text-align:center;z-index:5;display:none;font-size:15px;text-shadow:0 1px 4px #000}
+  button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+
+  /* écrans plein cadre : accueil */
+  .screen{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:linear-gradient(#3a2550,#1b1224)}
+  .screen h1{margin:0;font:800 30px/1.1 'Rubik',system-ui,sans-serif}
+  .screen .tag{margin:0;color:var(--lav);font-size:14px;max-width:300px}
+  .consigne{background:var(--creme);color:var(--ink);border-radius:20px;padding:14px 20px;max-width:300px;font-size:16px;line-height:1.35}
+  .tiny{font-size:12px;color:var(--lav)}
+  .tree{width:150px;height:auto}
+
+  /* interface en réalité augmentée */
+  #hud{position:fixed;inset:0;z-index:10;pointer-events:none;display:none}
+  #hud > *{pointer-events:auto}
+  #bubble{position:absolute;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;margin:0 auto;max-width:420px;background:var(--creme);color:var(--ink);border-radius:20px;padding:12px 16px 12px;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+  #bubble .eb{font:800 10.5px 'Rubik',system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--argile)}
+  #bubble h2{margin:2px 0 2px;font:800 21px/1.15 'Rubik',system-ui,sans-serif;color:var(--aub)}
+  #bubble h2 i{font:italic 400 15px 'Gentium Book Plus','Gentium Book Basic',Georgia,serif;color:var(--argile);margin-left:6px}
+  #bubble p{margin:0;font-size:14.5px;line-height:1.35;color:var(--ink)}
+  #bubble small{display:block;margin-top:6px;font-size:11px;line-height:1.3;color:var(--muted)}
+  #bottom{position:absolute;left:12px;right:12px;bottom:max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:10px}
+  #nav{display:flex;gap:10px;align-items:center}
+  #answers{display:none;flex-direction:column;align-items:center;gap:8px;width:100%;max-width:340px}
+  #answers .yes{width:100%;font-size:16px;padding:12px}
+  #answers .row{display:flex;gap:8px;width:100%}
+  #answers .row button{flex:1;padding:9px 8px;font-size:13px}
+  #viseur{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;pointer-events:none}
+  #viseur .frame{width:min(62vw,300px);aspect-ratio:800/1100;border-radius:22px;border:3px dashed var(--or);opacity:.9}
+  #viseur .hint{background:var(--creme);color:var(--ink);border-radius:999px;padding:10px 18px;font:500 14px 'Rubik',system-ui,sans-serif;text-align:center}
+  #lost{position:absolute;left:12px;right:12px;top:42%;margin:0 auto;max-width:340px;display:none;flex-direction:column;align-items:center;gap:10px;background:var(--creme);color:var(--ink);border-radius:20px;padding:16px;text-align:center}
+  #lost b{font:800 17px 'Rubik',system-ui,sans-serif;color:var(--aub)}
+  #sound{position:absolute;right:12px;top:calc(max(12px,env(safe-area-inset-top)) + 118px);width:40px;height:40px;padding:0;background:rgba(27,18,36,.65);color:var(--creme);font-size:17px;line-height:1}
+  #end{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;background:rgba(27,18,36,.78)}
+  #end h2{margin:0;font:800 34px 'Rubik',system-ui,sans-serif}
+  #end p{margin:0 0 6px;color:var(--lav)}
+  #end button{width:100%;max-width:300px}
 </style>
 </head>
 <body>
 <div id="ar"></div>
-<div id="scan">Pointez la caméra vers la carte d'invitation</div>
-<div id="hud">
-  <div id="info">Touchez le cube, la sphère, le triangle ou la balle !</div>
-  <div id="btns">
-    <button id="bConfirm">Je confirme</button>
-    <button id="bRoute">Itinéraire</button>
-    <button id="bVoice">Réécouter</button>
+
+<div id="hud" aria-live="polite">
+  <div id="viseur"><div class="frame"></div><div class="hint" id="hint">Cadre la carte en entier</div></div>
+  <div id="bubble">
+    <div class="eb" id="bEb"></div>
+    <h2 id="bTitle"></h2>
+    <p id="bText"></p>
+    <small id="bSmall"></small>
+  </div>
+  <button id="sound" aria-label="Couper le son" title="Son">♪</button>
+  <div id="bottom">
+    <div id="answers">
+      <button class="yes" id="yes">Oui, je viens</button>
+      <div class="row"><button class="ghost" id="maybe">Peut-être</button><button class="ghost" id="no">Pas cette fois</button></div>
+    </div>
+    <div id="nav"><button class="ghost" id="back" aria-label="Revenir">‹</button><button id="next">Suivant ›</button></div>
+  </div>
+  <div id="lost"><b>On a perdu la carte</b><span>Redresse-la dans le cadre.</span><button id="restart">Recommencer</button></div>
+  <div id="end">
+    <h2>Merci !</h2>
+    <p id="endMsg">Ta place t'attend sous le balanzan.</p>
+    <button id="kuma" style="display:none">Éveiller le 4 445e balanzan</button>
+    <button class="ghost" id="invite">Inviter quelqu'un</button>
+    <button class="ghost" id="replay">Revoir le parcours</button>
   </div>
 </div>
+
 <div class="screen" id="start">
-  <h1>Invitation AR</h1>
-  <p id="msg">Autorisez la caméra puis pointez-la vers la carte.</p>
+  <svg class="tree" viewBox="40 150 190 260" aria-hidden="true">
+    <path d="M130 400 C127 350 122 318 118 262" stroke="#8a5a3c" stroke-width="12" fill="none" stroke-linecap="round"/>
+    <path d="M120 290 C100 268 78 252 52 238" stroke="#8a5a3c" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <path d="M122 276 C146 254 176 244 208 232" stroke="#8a5a3c" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <ellipse cx="130" cy="214" rx="100" ry="34" fill="#4A6B4E"/><ellipse cx="112" cy="196" rx="62" ry="24" fill="#C8612E"/><ellipse cx="160" cy="204" rx="52" ry="20" fill="#E8B84A"/>
+  </svg>
+  <h1>Sous le balanzan</h1>
+  <p class="tag">Matières, paroles et sciences en dialogue</p>
+  <div class="consigne">Pointe ton téléphone vers la carte d'invitation.</div>
   <button id="go" disabled>Préparation…</button>
+  <div class="tiny" id="msg">Pas d'appli à installer</div>
 </div>
 
 <script type="importmap">
 {"imports":{
  "three":"https://unpkg.com/three@0.160.0/build/three.module.js",
- "three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/",
  "mindar-image":"https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js",
  "mindar-image-three":"https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js"}}
 </script>
 <script type="module">
 import * as THREE from 'three';
-import {MindARThree} from 'mindar-image-three';
-import {Compiler} from 'mindar-image';
 
 const $ = id => document.getElementById(id);
-const CARD = 'card.png';           // <- remplacer ce fichier par la vraie carte
-const MIND = 'targets.mind';       // <- optionnel : cible pré-compilée (plus rapide)
+const Q = new URLSearchParams(location.search);
+const DEMO = Q.has('demo');                     // aperçu sans caméra (ordinateur)
+const CARD = 'card.png';                        // carte imprimée (à remplacer par la vraie)
+const MIND = 'targets.mind';                    // cible pré-calculée de cette carte
+const KUMA_URL = '';                            // adresse du « 4 445e balanzan » (à renseigner)
+const WA = '22374759999';                       // numéro WhatsApp du site (Je réserve ma place)
+const SHARE = location.origin + location.pathname;
 
-// ---------- Voix off (synthèse vocale du téléphone) ----------
-const LINES = {
-  intro: "Bienvenue ! Vous êtes invité au lancement de notre conférence. Touchez les formes pour les découvrir.",
-  cube: "Ce cube représente le socle de notre projet.",
-  sphere: "La sphère symbolise la communauté qui nous rassemble.",
-  tri: "Le triangle, c'est l'élan vers l'avenir.",
-  ball: "Hop ! La balle fait le tour de la carte. Rendez-vous au lancement !",
-  confirm: "Merci ! Votre présence est confirmée. À très bientôt.",
-  route: "Ouverture de l'itinéraire."
+// ---------- Textes des scènes ----------
+const SEASONS = {
+  1: ['Saison 1 · mai-juin 2023', 'Le mois de l\'IA au Mali', 'Environ 6 000 participantes et participants.'],
+  2: ['Saison 2 · mai-juin 2024', 'Décoloniser pour innover', 'Près de 4 000 visiteuses et visiteurs.'],
+  3: ['Saison 3 · août 2025', 'Soins radicaux', 'Plus de 1 000 participantes et participants, et le Nid de 2 000 fifalan.'],
+  4: ['Saison 4 · décembre 2026', 'Édition Balanzan', 'Le lancement de Kabakoo Sira. C\'est ici.']
 };
-function say(text){
-  $('info').textContent = text;
+const SCENES = {
+  1: {eb:'Bamako.ai · l\'histoire', t:'La route', g:'', p:'Depuis 2023, on se retrouve à Bamako. Touche un chiffre.', s:''},
+  2: {eb:'Le lieu des idées', t:'dyíríw', g:'« arbres »', p:'En décembre, quand les autres arbres se dénudent, le balanzan ouvre son feuillage et offre son ombre. Touche l\'arbre.', s:''},
+  3: {eb:'La cohorte', t:'dolí', g:'« tenir debout »', p:'1 000 apprenantes et apprenants, cinq régions : Waati 1 · Balanzan. Touche une silhouette.', s:''},
+  4: {eb:'16 · 17 · 18 décembre', t:'Tu viens ?', g:'', p:'La Pyramide du Souvenir, Bamako.', s:'Le Nid de Bamako : Cheick Diallo, Mamadou Koné, Samaou Touré et les apprenantes et apprenants de Bamako.ai S3.'}
+};
+const REGIONS = [
+  ['Bamako', 'environ 715 apprenantes et apprenants'],
+  ['Ségou', '97 apprenantes et apprenants'],
+  ['Koulikoro', '92 apprenantes et apprenants'],
+  ['Sikasso', '50 apprenantes et apprenants'],
+  ['Mopti · Sévaré', '46 apprenantes et apprenants']
+];
+
+// ---------- Son : une note courte, sans fichier audio ----------
+let AC = null, soundOn = true;
+function pluck(f){
+  if(!soundOn) return;
   try{
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'fr-FR'; u.rate = 1;
-    const v = speechSynthesis.getVoices().find(v=>v.lang && v.lang.startsWith('fr'));
-    if(v) u.voice = v;
-    speechSynthesis.speak(u);
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if(AC.state === 'suspended') AC.resume();
+    const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(f || 392, t);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.22, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + 1);
+    o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + 1.05);
   }catch(e){}
 }
+$('sound').onclick = () => { soundOn = !soundOn; $('sound').style.opacity = soundOn ? 1 : .45; $('sound').setAttribute('aria-label', soundOn ? 'Couper le son' : 'Remettre le son'); if(soundOn) pluck(523); };
 
-// ---------- Cible : charge targets.mind sinon compile la carte dans le navigateur ----------
-async function getTarget(){
-  try{
-    const r = await fetch(MIND);
-    if(r.ok && (r.headers.get('content-type')||'').indexOf('html')<0){
-      return URL.createObjectURL(await r.blob());
+// ---------- Texture / sprite utilitaires ----------
+function numberSprite(n, col){
+  const c = document.createElement('canvas'); c.width = c.height = 160;
+  const x = c.getContext('2d');
+  x.font = '800 128px Rubik, "Arial Black", Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.lineJoin = 'round'; x.lineWidth = 10; x.strokeStyle = '#7d3a22'; x.strokeText(n, 80, 88);
+  x.fillStyle = col; x.fillText(n, 80, 88);
+  const m = new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c), transparent:true, depthWrite:false});
+  const s = new THREE.Sprite(m); s.userData.n = n; return s;
+}
+function glowSprite(){
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d'), g = x.createRadialGradient(64,64,4,64,64,62);
+  g.addColorStop(0,'rgba(249,213,139,.9)'); g.addColorStop(1,'rgba(249,213,139,0)');
+  x.fillStyle = g; x.fillRect(0,0,128,128);
+  return new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c), transparent:true, depthWrite:false, blending:THREE.AdditiveBlending}));
+}
+function fifalanTexture(){
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const x = c.getContext('2d'); const tones = ['#D8B873','#C9A461','#B98F4B'];
+  x.fillStyle = '#B98F4B'; x.fillRect(0,0,256,256);
+  let row = 0;
+  for(let y = 276; y > -20; y -= 16){
+    for(let px = -16 + (row % 2) * 16; px < 276; px += 32){
+      x.fillStyle = tones[(row + Math.floor(px / 32)) % 3];
+      x.beginPath(); x.arc(px + 16, y, 16, Math.PI, 0); x.fill();
+      x.strokeStyle = '#8a6a30'; x.lineWidth = 1.5; x.stroke();
     }
-  }catch(e){}
-  const img = new Image(); img.src = CARD;
-  await img.decode();
+    row++;
+  }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 2.5); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+// ---------- La scène : la carte est le mur, le sol part de son bord bas ----------
+function buildWorld(anchorGroup, cardRatio){
+  const world = new THREE.Group();
+  world.position.y = -cardRatio / 2;           // bord bas de la carte
+  anchorGroup.add(world);
+
+  const lit = new THREE.Group(); anchorGroup.add(lit);
+  lit.add(new THREE.HemisphereLight(0xffffff, 0x4a3a52, 1.7));
+  const dl = new THREE.DirectionalLight(0xfff1d6, 1.5); dl.position.set(.6, 1.4, 1.6); lit.add(dl);
+
+  const mat = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({color:c, roughness:.8, metalness:0, flatShading:true}, o));
+  const interactive = {1:[], 2:[], 3:[], 4:[]};
+  const items = {};
+
+  // sol virtuel
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(.95, 64), new THREE.MeshBasicMaterial({color:0xF9D58B, transparent:true, opacity:.13, depthWrite:false}));
+  floor.rotation.x = -Math.PI / 2; floor.position.set(0, .002, .5); world.add(floor);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(.93, .95, 64), new THREE.MeshBasicMaterial({color:0xF9D58B, transparent:true, opacity:.55, depthWrite:false}));
+  ring.rotation.x = -Math.PI / 2; ring.position.set(0, .003, .5); world.add(ring);
+
+  // --- Scène 1 : la route et les quatre chiffres ---
+  const route = new THREE.Group(); world.add(route); items.route = route;
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(.12, .004, 1.3), new THREE.Vector3(-.2, .004, .98), new THREE.Vector3(.2, .004, .68),
+    new THREE.Vector3(-.1, .004, .4), new THREE.Vector3(0, .004, .12)]);
+  const N = 90, W = .075, pos = [], idx = [];
+  for(let i = 0; i <= N; i++){
+    const p = curve.getPoint(i / N), t = curve.getTangent(i / N), nx = -t.z, nz = t.x, l = Math.hypot(nx, nz) || 1;
+    pos.push(p.x + nx / l * W, p.y, p.z + nz / l * W, p.x - nx / l * W, p.y, p.z - nz / l * W);
+    if(i < N){ const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  }
+  const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); rg.setIndex(idx);
+  route.add(new THREE.Mesh(rg, new THREE.MeshBasicMaterial({color:0xE8B84A, side:THREE.DoubleSide})));
+  const dashM = new THREE.MeshBasicMaterial({color:0xF8F3EA});
+  for(let i = 0; i < N; i += 5){
+    const p = curve.getPoint(i / N), t = curve.getTangent(i / N);
+    const d = new THREE.Mesh(new THREE.PlaneGeometry(.012, .035), dashM);
+    d.position.set(p.x, .008, p.z); d.rotation.order = 'YXZ'; d.rotation.set(-Math.PI / 2, 0, Math.atan2(-t.x, -t.z)); route.add(d);
+  }
+  const nums = [];
+  [[1, .02, .2], [2, .3, .2], [3, .56, .2], [4, .93, .27]].forEach(([n, t, sc]) => {
+    const p = curve.getPoint(t), s = numberSprite(String(n), n === 4 ? '#E0784D' : '#F0C968');
+    s.scale.set(sc, sc, 1); s.position.set(p.x, sc * .5 + .03, p.z); s.userData.base = sc;
+    const shadow = new THREE.Mesh(new THREE.CircleGeometry(sc * .32, 24), new THREE.MeshBasicMaterial({color:0x2B1B3D, transparent:true, opacity:.28, depthWrite:false}));
+    shadow.rotation.x = -Math.PI / 2; shadow.position.set(p.x, .006, p.z);
+    route.add(shadow, s); nums.push(s); interactive[1].push(s);
+    if(n === 4){ const gl = glowSprite(); gl.scale.set(sc * 2.2, sc * 2.2, 1); gl.position.copy(s.position); route.add(gl); items.glow = gl; }
+  });
+
+  // --- Scènes 2-4 : le balanzan ---
+  const tree = new THREE.Group(); world.add(tree); items.tree = tree;
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.026, .05, .52, 9), mat(0x6b3e2a)); trunk.position.y = .26; tree.add(trunk);
+  [[.3, .2, -.55], [.3, .22, .6], [.2, .26, .05]].forEach(([len, y, rz], i) => {
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(.012, .02, len, 6), mat(0x6b3e2a));
+    b.position.set(rz * .12, .5 + y * .2, i === 2 ? .05 : 0); b.rotation.z = rz; tree.add(b);
+  });
+  const canopy = new THREE.Group(); canopy.position.y = .58; tree.add(canopy);
+  [[0, 0, 0, .42, .14, 0x4A6B4E], [-.2, .04, .05, .24, .1, 0x3b5a40], [.22, .03, -.04, .22, .09, 0x3b5a40],
+   [-.07, .09, .03, .26, .1, 0xC8612E], [.12, .08, 0, .2, .08, 0xE8B84A]].forEach(([x, y, z, r, h, c]) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), mat(c)); m.scale.set(r, h, r * .9); m.position.set(x, y, z); canopy.add(m);
+  });
+  tree.traverse(o => { if(o.isMesh) interactive[2].push(o); });
+  const shadowT = new THREE.Mesh(new THREE.CircleGeometry(.36, 32), new THREE.MeshBasicMaterial({color:0x2B1B3D, transparent:true, opacity:.28, depthWrite:false}));
+  shadowT.rotation.x = -Math.PI / 2; shadowT.position.y = .005; tree.add(shadowT);
+  tree.position.set(0, 0, .55);
+
+  // feuilles qui tombent
+  const leafGeo = new THREE.PlaneGeometry(.034, .017), leafMat = new THREE.MeshBasicMaterial({color:0xF9D58B, side:THREE.DoubleSide});
+  const leaves = [];
+  for(let i = 0; i < 36; i++){ const m = new THREE.Mesh(leafGeo, leafMat); m.visible = false; world.add(m); leaves.push({m, v:new THREE.Vector3(), life:0}); }
+  function dropLeaves(){
+    const c = new THREE.Vector3(); tree.updateWorldMatrix(true, false); canopy.getWorldPosition(c); world.worldToLocal(c);
+    leaves.forEach(l => { l.life = 1.8 + Math.random() * 1.2; l.m.visible = true;
+      l.m.position.set(c.x + (Math.random() - .5) * .6, c.y + (Math.random() - .3) * .06, c.z + (Math.random() - .5) * .4);
+      l.v.set((Math.random() - .5) * .05, -.12 - Math.random() * .08, (Math.random() - .5) * .05); l.m.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3); });
+  }
+
+  // --- Scène 3 : points de lumière + silhouettes ---
+  const lights = new THREE.Group(); world.add(lights); items.lights = lights;
+  const NP = 1000, pp = new Float32Array(NP * 3), sp = new Float32Array(NP);
+  for(let i = 0; i < NP; i++){
+    const a = Math.random() * Math.PI * 2, r = .12 + Math.sqrt(Math.random()) * .8;
+    pp[i * 3] = Math.cos(a) * r; pp[i * 3 + 1] = Math.random() * 1.3; pp[i * 3 + 2] = .5 + Math.sin(a) * r * .75; sp[i] = .03 + Math.random() * .06;
+  }
+  const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pp, 3));
+  const dot = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32,32,2,32,32,30);
+    g.addColorStop(0,'#fff'); g.addColorStop(.5,'rgba(255,255,255,.85)'); g.addColorStop(1,'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0,0,64,64); return new THREE.CanvasTexture(c); })();
+  const points = new THREE.Points(pg, new THREE.PointsMaterial({color:0xF9D58B, size:.03, map:dot, transparent:true, opacity:.95, depthWrite:false, blending:THREE.AdditiveBlending}));
+  points.frustumCulled = false; lights.add(points);
+  const people = new THREE.Group(); world.add(people); items.people = people;
+  const cols = [0x55415D, 0xB85D3B, 0x4A6B4E, 0xC3A5C7, 0x55415D];
+  REGIONS.forEach((r, i) => {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(.032, .1, 4, 10), mat(cols[i], {flatShading:false})); body.position.y = .085; g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(.03, 14, 10), mat(0x8a5a3c, {flatShading:false})); head.position.y = .2; g.add(head);
+    const sh = new THREE.Mesh(new THREE.CircleGeometry(.05, 18), new THREE.MeshBasicMaterial({color:0x2B1B3D, transparent:true, opacity:.3, depthWrite:false})); sh.rotation.x = -Math.PI / 2; sh.position.y = .004; g.add(sh);
+    const ang = -Math.PI * (.2 + i * .15); g.position.set(Math.sin(ang * 1.9) * .62, 0, .62 + Math.cos(ang * 1.9) * .32 + .28);
+    g.traverse(o => { if(o.isMesh){ o.userData.region = r; interactive[3].push(o); } });
+    people.add(g);
+  });
+
+  // --- Scène 4 : le Nid de Bamako ---
+  const nid = new THREE.Group(); world.add(nid); items.nid = nid;
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({map:fifalanTexture(), roughness:.9, side:THREE.DoubleSide}));
+  dome.scale.set(.46, .28, .4); nid.add(dome);
+  const door = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({color:0x1b1224}));
+  door.scale.set(.085, .15, .05); door.position.set(0, 0, .36); nid.add(door);
+  const nshadow = new THREE.Mesh(new THREE.CircleGeometry(.5, 40), new THREE.MeshBasicMaterial({color:0x2B1B3D, transparent:true, opacity:.28, depthWrite:false}));
+  nshadow.rotation.x = -Math.PI / 2; nshadow.position.y = .004; nid.add(nshadow);
+  nid.position.set(-.12, 0, .4);
+
+  // --- Confettis (Oui) ---
+  const NC = 220, cpos = new Float32Array(NC * 3), ccol = new Float32Array(NC * 3), cvel = [];
+  const palette = [0xF9D58B, 0xE8B84A, 0xC3A5C7, 0xB85D3B, 0xF8F3EA].map(h => new THREE.Color(h));
+  for(let i = 0; i < NC; i++){ const c = palette[i % 5]; ccol.set([c.r, c.g, c.b], i * 3); cvel.push(new THREE.Vector3()); }
+  const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.BufferAttribute(cpos, 3)); cg.setAttribute('color', new THREE.BufferAttribute(ccol, 3));
+  const confetti = new THREE.Points(cg, new THREE.PointsMaterial({size:.034, map:dot, vertexColors:true, transparent:true, depthWrite:false})); confetti.visible = false; confetti.frustumCulled = false; world.add(confetti);
+  let confT = 0;
+  function burst(){
+    for(let i = 0; i < NC; i++){ cpos.set([(Math.random() - .5) * .3, .7 + Math.random() * .3, .55 + (Math.random() - .5) * .3], i * 3);
+      cvel[i].set((Math.random() - .5) * .7, .25 + Math.random() * .5, (Math.random() - .5) * .7); }
+    cg.attributes.position.needsUpdate = true; confetti.visible = true; confT = 3.2;
+  }
+
+  // --- Cibles de chaque scène (échelle / position), animées en douceur ---
+  const T = {
+    1: {route:1, tree:0, lights:0, people:0, nid:0, treeX:0, treeZ:.55, treeS:1},
+    2: {route:0, tree:1, lights:0, people:0, nid:0, treeX:0, treeZ:.55, treeS:1},
+    3: {route:0, tree:1, lights:1, people:1, nid:0, treeX:0, treeZ:.5, treeS:.85},
+    4: {route:0, tree:1, lights:0, people:0, nid:1, treeX:.5, treeZ:.3, treeS:.45}
+  };
+  const cur = {route:0, tree:0, lights:0, people:0, nid:0, treeX:0, treeZ:.55, treeS:0};
+  let scene = 1;
+  function setScene(n){ scene = n; }
+  for(const k of ['route','tree','lights','people','nid']){ items[k].visible = false; }
+
+  const clock = new THREE.Clock();
+  function update(){
+    const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime, tg = T[scene], k = 1 - Math.pow(.0009, dt);
+    for(const key of ['route','tree','lights','people','nid']){
+      cur[key] += (tg[key] * (key === 'tree' ? tg.treeS : 1) - cur[key]) * k;
+      const s = Math.max(cur[key], .0001); items[key].visible = cur[key] > .01;
+      if(key === 'tree') items.tree.position.set(cur.treeX += (tg.treeX - cur.treeX) * k, 0, cur.treeZ += (tg.treeZ - cur.treeZ) * k);
+      items[key].scale.setScalar(s);
+    }
+    if(items.glow) items.glow.material.opacity = .55 + Math.sin(t * 3) * .3;
+    nums.forEach(s => { const b = s.userData.base; s.position.y = b * .5 + .03 + Math.sin(t * 2 + b * 9) * .008; });
+    if(lights.visible){ const a = pg.attributes.position; for(let i = 0; i < NP; i++){ let y = a.getY(i) + sp[i] * dt; if(y > 1.35) y = 0; a.setY(i, y); } a.needsUpdate = true; }
+    leaves.forEach(l => { if(l.life > 0){ l.life -= dt; l.m.position.addScaledVector(l.v, dt); l.m.rotation.x += dt * 3; l.m.rotation.z += dt * 2; if(l.m.position.y < .01){ l.m.position.y = .01; l.v.set(0, 0, 0); } if(l.life <= 0) l.m.visible = false; } });
+    if(confT > 0){ confT -= dt; const a = cg.attributes.position; for(let i = 0; i < NC; i++){ cvel[i].y -= .9 * dt; a.setXYZ(i, a.getX(i) + cvel[i].x * dt, Math.max(.005, a.getY(i) + cvel[i].y * dt), a.getZ(i) + cvel[i].z * dt); } a.needsUpdate = true; confetti.material.opacity = Math.min(1, confT); if(confT <= 0) confetti.visible = false; }
+  }
+  return {update, setScene, interactive, items, dropLeaves, burst, nums};
+}
+
+// ---------- Interface et déroulé ----------
+let world, scene = 1;
+const bubble = {eb:$('bEb'), t:$('bTitle'), p:$('bText'), s:$('bSmall')};
+function say(eb, title, gloss, text, small){
+  bubble.eb.textContent = eb || '';
+  bubble.t.innerHTML = ''; bubble.t.append(document.createTextNode(title || ''));
+  if(gloss){ const i = document.createElement('i'); i.textContent = gloss; bubble.t.append(i); }
+  bubble.p.textContent = text || ''; bubble.s.textContent = small || '';
+}
+function showScene(n){
+  scene = n; world.setScene(n);
+  const s = SCENES[n]; say(s.eb, s.t, s.g, s.p, s.s);
+  $('answers').style.display = n === 4 ? 'flex' : 'none';
+  $('next').style.display = n === 4 ? 'none' : '';
+  $('back').style.visibility = n === 1 ? 'hidden' : 'visible';
+  $('end').style.display = 'none';
+}
+$('next').onclick = () => { pluck(440 + scene * 40); showScene(Math.min(4, scene + 1)); };
+$('back').onclick = () => { pluck(330); showScene(Math.max(1, scene - 1)); };
+$('replay').onclick = () => { pluck(392); showScene(1); };
+$('restart').onclick = () => { $('lost').style.display = 'none'; showScene(1); };
+function finish(msg, open){
+  $('endMsg').textContent = msg; $('end').style.display = 'flex';
+  $('kuma').style.display = KUMA_URL ? '' : 'none';
+  if(open) window.open('https://wa.me/' + WA + '?text=' + encodeURIComponent('Je réserve ma place'), '_blank');
+}
+$('yes').onclick = () => { pluck(523); world.burst(); say('Merci !', 'On t\'attend', '', 'Ta place t\'attend sous le balanzan.', ''); setTimeout(() => finish('Ta place t\'attend sous le balanzan.', true), 1400); };
+$('maybe').onclick = () => { pluck(349); finish('On te garde une place à l\'ombre du balanzan.', false); };
+$('no').onclick = () => { pluck(294); finish('Merci, à bientôt !', false); };
+$('kuma').onclick = () => { if(KUMA_URL) window.open(KUMA_URL, '_blank'); };
+$('invite').onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent('Tu viens ? Lancement de Kabakoo Sira, 16-17-18 décembre 2026, Pyramide du Souvenir, Bamako. ' + SHARE), '_blank');
+
+// toucher les objets 3D
+function setupTouch(el, camera){
+  const ray = new THREE.Raycaster(), pt = new THREE.Vector2();
+  el.addEventListener('pointerdown', e => {
+    const r = el.getBoundingClientRect();
+    pt.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(pt, camera);
+    const hit = ray.intersectObjects(world.interactive[scene] || [], false)[0]; if(!hit) return;
+    const o = hit.object;
+    if(scene === 1){ const s = SEASONS[o.userData.n]; pluck(330 + o.userData.n * 60); say(s[0], s[1], '', s[2], ''); }
+    else if(scene === 2){ pluck(494); world.dropLeaves(); say('Sous le balanzan', 'dyíríw', '« arbres »', 'Faidherbia albida garde son feuillage en saison sèche, sur les berges du Niger.', ''); }
+    else if(scene === 3){ const r2 = o.userData.region; if(r2){ pluck(392); say('Waati 1 · Balanzan', r2[0], '', r2[1] + '.', ''); } }
+  });
+}
+
+// ---------- Démarrage ----------
+async function loadTarget(){
+  try{ const r = await fetch(MIND); if(r.ok && (r.headers.get('content-type') || '').indexOf('html') < 0) return URL.createObjectURL(await r.blob()); }catch(e){}
+  const {Compiler} = await import('mindar-image');
+  const img = new Image(); img.src = CARD; await img.decode();
   const comp = new Compiler();
   await comp.compileImageTargets([img], p => { $('go').textContent = 'Préparation… ' + Math.round(p) + '%'; });
-  const buf = await comp.exportData();
-  return URL.createObjectURL(new Blob([buf]));
+  return URL.createObjectURL(new Blob([await comp.exportData()]));
 }
 
-let ready = false, mindar, targetURL, cardRatio = 1;
-(async()=>{
+let cardRatio = 1100 / 800, target = null, ready = false;
+(async () => {
   try{
-    const probe = new Image(); probe.src = CARD; await probe.decode();
-    cardRatio = probe.naturalHeight / probe.naturalWidth;
-    targetURL = await getTarget();
-    ready = true;
-    $('go').disabled = false; $('go').textContent = 'Lancer l\'expérience';
-  }catch(e){
-    $('msg').textContent = 'Erreur de préparation : ' + e.message;
-  }
+    const probe = new Image(); probe.src = CARD; await probe.decode(); cardRatio = probe.naturalHeight / probe.naturalWidth;
+    try{ await document.fonts.load('800 40px Rubik'); }catch(e){}
+    if(!DEMO) target = await loadTarget();
+    ready = true; $('go').disabled = false; $('go').textContent = 'Commencer';
+    if(DEMO) $('go').click();
+  }catch(e){ $('msg').textContent = 'Erreur de préparation : ' + e.message; }
 })();
 
 $('go').onclick = async () => {
   if(!ready) return;
   $('go').disabled = true; $('go').textContent = 'Démarrage…';
-  try{ speechSynthesis.speak(new SpeechSynthesisUtterance('')); }catch(e){}   // débloque l'audio iOS
-  try{
-    await start();
-    $('start').style.display = 'none';
-    $('hud').style.display = 'flex'; $('scan').style.display = 'block';
-  }catch(e){
-    $('msg').textContent = 'Caméra indisponible : ' + e.message + ' (la page doit être en HTTPS et la caméra autorisée).';
-    $('go').disabled = false; $('go').textContent = 'Réessayer';
-  }
+  pluck(392);
+  try{ DEMO ? await startDemo() : await startAR(); }
+  catch(e){ $('msg').textContent = 'Caméra indisponible : ' + e.message + '. Ouvre la page en HTTPS et autorise la caméra.'; $('go').disabled = false; $('go').textContent = 'Réessayer'; return; }
+  $('start').style.display = 'none'; $('hud').style.display = 'block';
+  $('lost').style.display = 'none';
 };
 
-// ---------- Scène AR ----------
-async function start(){
-  mindar = new MindARThree({container: $('ar'), imageTargetSrc: targetURL, uiLoading:'no', uiScanning:'no', uiError:'no'});
-  const {renderer, scene, camera} = mindar;
+let lostTimer = null;
+async function startAR(){
+  const {MindARThree} = await import('mindar-image-three');
+  const m = new MindARThree({container:$('ar'), imageTargetSrc:target, uiLoading:'no', uiScanning:'no', uiError:'no', maxTrack:1});
+  const {renderer, scene:sc, camera} = m;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x334466, 1.6));
-  const dl = new THREE.DirectionalLight(0xffffff, 1.6); dl.position.set(0.5, 1, 2); scene.add(dl);
-
-  const anchor = mindar.addAnchor(0);     // origine = centre de la carte, largeur = 1, hauteur = cardRatio
-  const g = anchor.group;
-  const HX = 0.5, HY = cardRatio/2;
-
-  const mat = c => new THREE.MeshStandardMaterial({color:c, roughness:.35, metalness:.15});
-
-  // Centre : cube + sphère + triangle posés dessus
-  const center = new THREE.Group(); g.add(center);
-  const cube = new THREE.Mesh(new THREE.BoxGeometry(.3,.3,.3), mat(0xffb300)); cube.position.z = .15; cube.name='cube';
-  const sphere = new THREE.Mesh(new THREE.SphereGeometry(.09,32,24), mat(0x00c2a8)); sphere.position.set(-.075,0,.39); sphere.name='sphere';
-  const tri = new THREE.Mesh(new THREE.ConeGeometry(.1,.2,3), mat(0xff5a5f)); tri.rotation.x = Math.PI/2; tri.position.set(.075,0,.4); tri.name='tri';
-  center.add(cube, sphere, tri);
-
-  // Balle qui rebondit en faisant le tour des 4 côtés
-  const R = .05;
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(R,32,24), mat(0x7c4dff)); ball.name='ball'; g.add(ball);
-  const ix = HX*.84, iy = HY*.9;                      // rectangle de parcours (un peu à l'intérieur)
-  const W = 2*ix, H = 2*iy, P = 2*(W+H);
-  function onPerimeter(d){                              // d en [0,P) -> point (x,y), sens horaire
-    d = ((d % P) + P) % P;
-    if(d < W) return [-ix + d, iy];
-    d -= W; if(d < H) return [ix, iy - d];
-    d -= H; if(d < W) return [ix - d, -iy];
-    d -= W; return [-ix, -iy + d];
-  }
-
-  // Interactions : toucher une forme
-  const ray = new THREE.Raycaster(), pt = new THREE.Vector2();
-  const pulses = new Map();
-  renderer.domElement.addEventListener('pointerdown', e=>{
-    const r = renderer.domElement.getBoundingClientRect();
-    pt.set(((e.clientX-r.left)/r.width)*2-1, -((e.clientY-r.top)/r.height)*2+1);
-    ray.setFromCamera(pt, camera);
-    const hit = ray.intersectObjects([cube,sphere,tri,ball], false)[0];
-    if(!hit) return;
-    const o = hit.object;
-    pulses.set(o, performance.now());
-    o.material.color.setHSL(Math.random(),.8,.55);
-    say(LINES[o.name]);
-  });
-
-  let found = false, firstSpeech = true;
+  const anchor = m.addAnchor(0);
+  world = buildWorld(anchor.group, cardRatio);
+  setupTouch(renderer.domElement, camera);
+  showScene(1);
+  $('bubble').style.visibility = 'hidden'; $('bottom').style.visibility = 'hidden'; $('sound').style.visibility = 'hidden';
+  let first = true;
   anchor.onTargetFound = () => {
-    found = true; $('scan').style.display='none';
-    if(firstSpeech){ firstSpeech=false; say(LINES.intro); }
+    clearTimeout(lostTimer); $('lost').style.display = 'none'; $('viseur').style.display = 'none';
+    $('bubble').style.visibility = $('bottom').style.visibility = $('sound').style.visibility = 'visible';
+    if(first){ first = false; pluck(523); }
   };
-  anchor.onTargetLost = () => { found = false; $('scan').style.display='block'; };
+  anchor.onTargetLost = () => { clearTimeout(lostTimer); lostTimer = setTimeout(() => { $('lost').style.display = 'flex'; }, 3000); };
+  await m.start();
+  renderer.setAnimationLoop(() => { world.update(); renderer.render(sc, camera); });
+}
 
-  $('bConfirm').onclick = () => say(LINES.confirm);
-  $('bRoute').onclick = () => { say(LINES.route); window.open('https://www.google.com/maps/search/?api=1&query=Bamako', '_blank'); };
-  $('bVoice').onclick = () => say(LINES.intro);
-
-  await mindar.start();
-
-  const clock = new THREE.Clock();
-  renderer.setAnimationLoop(()=>{
-    const t = clock.getElapsedTime();
-    // balle : avance sur le périmètre, rebondit (|sin|)
-    const [bx,by] = onPerimeter(t*0.55);
-    ball.position.set(bx, by, R + Math.abs(Math.sin(t*5.5))*.22);
-    // petit écrasement au contact du sol
-    const sq = 1 - .25*Math.pow(1 - Math.abs(Math.sin(t*5.5)), 6);
-    ball.scale.set(1/Math.sqrt(sq), 1/Math.sqrt(sq), sq);
-    // centre : rotation douce + sphère et triangle qui flottent
-    center.rotation.z = t*.6;
-    sphere.position.z = .39 + Math.sin(t*3)*.015;
-    tri.rotation.y = t*1.5;
-    // pulsation au toucher
-    const now = performance.now();
-    for(const [o,t0] of pulses){
-      const k = (now-t0)/450;
-      if(k>=1){ o.scale.setScalar(1); if(o!==ball) pulses.delete(o); else pulses.delete(o); continue; }
-      if(o!==ball) o.scale.setScalar(1 + .35*Math.sin(k*Math.PI));
-    }
-    renderer.render(scene, camera);
-  });
+// aperçu sur ordinateur : caméra libre devant une carte virtuelle
+async function startDemo(){
+  const renderer = new THREE.WebGLRenderer({antialias:true}); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
+  renderer.outputColorSpace = THREE.SRGBColorSpace; $('ar').append(renderer.domElement);
+  const sc = new THREE.Scene(); sc.background = new THREE.Color(0x4a3d45);
+  const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, .01, 20); camera.position.set(0, .15, 2.35); camera.lookAt(0, -.2, .3);
+  const grp = new THREE.Group(); sc.add(grp);
+  const tex = new THREE.TextureLoader().load(CARD); tex.colorSpace = THREE.SRGBColorSpace;
+  grp.add(new THREE.Mesh(new THREE.PlaneGeometry(1, cardRatio), new THREE.MeshBasicMaterial({map:tex})));
+  world = buildWorld(grp, cardRatio); setupTouch(renderer.domElement, camera);
+  $('viseur').style.display = 'none'; showScene(Number(Q.get('scene')) || 1);
+  addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+  renderer.setAnimationLoop(() => { world.update(); renderer.render(sc, camera); });
 }
 </script>
 </body>
