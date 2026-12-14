@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Carte d'invitation AR</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#12183f;font-family:Arial,Helvetica,sans-serif;color:#fff}
+  #ar{position:fixed;inset:0}
+  .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#12183f;z-index:10;text-align:center;padding:24px}
+  .screen h1{margin:0;font-size:28px;color:#ffb300}
+  .screen p{margin:0;max-width:320px;line-height:1.4;opacity:.9}
+  button{font:bold 18px Arial;border:0;border-radius:28px;padding:14px 28px;background:#ffb300;color:#12183f;cursor:pointer}
+  button:disabled{opacity:.5}
+  #hud{position:fixed;left:0;right:0;bottom:0;z-index:5;display:none;flex-direction:column;align-items:center;gap:10px;padding:14px 14px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(18,24,64,.92))}
+  #info{font-size:16px;text-align:center;min-height:22px}
+  #btns{display:flex;gap:10px}
+  #btns button{font-size:15px;padding:11px 18px}
+  #scan{position:fixed;top:14px;left:0;right:0;text-align:center;z-index:5;display:none;font-size:15px;text-shadow:0 1px 4px #000}
+</style>
+</head>
+<body>
+<div id="ar"></div>
+<div id="scan">Pointez la caméra vers la carte d'invitation</div>
+<div id="hud">
+  <div id="info">Touchez le cube, la sphère, le triangle ou la balle !</div>
+  <div id="btns">
+    <button id="bConfirm">Je confirme</button>
+    <button id="bRoute">Itinéraire</button>
+    <button id="bVoice">Réécouter</button>
+  </div>
+</div>
+<div class="screen" id="start">
+  <h1>Invitation AR</h1>
+  <p id="msg">Autorisez la caméra puis pointez-la vers la carte.</p>
+  <button id="go" disabled>Préparation…</button>
+</div>
+
+<script type="importmap">
+{"imports":{
+ "three":"https://unpkg.com/three@0.160.0/build/three.module.js",
+ "three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/",
+ "mindar-image":"https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js",
+ "mindar-image-three":"https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {MindARThree} from 'mindar-image-three';
+import {Compiler} from 'mindar-image';
+
+const $ = id => document.getElementById(id);
+const CARD = 'card.png';           // <- remplacer ce fichier par la vraie carte
+const MIND = 'targets.mind';       // <- optionnel : cible pré-compilée (plus rapide)
+
+// ---------- Voix off (synthèse vocale du téléphone) ----------
+const LINES = {
+  intro: "Bienvenue ! Vous êtes invité au lancement de notre conférence. Touchez les formes pour les découvrir.",
+  cube: "Ce cube représente le socle de notre projet.",
+  sphere: "La sphère symbolise la communauté qui nous rassemble.",
+  tri: "Le triangle, c'est l'élan vers l'avenir.",
+  ball: "Hop ! La balle fait le tour de la carte. Rendez-vous au lancement !",
+  confirm: "Merci ! Votre présence est confirmée. À très bientôt.",
+  route: "Ouverture de l'itinéraire."
+};
+function say(text){
+  $('info').textContent = text;
+  try{
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'fr-FR'; u.rate = 1;
+    const v = speechSynthesis.getVoices().find(v=>v.lang && v.lang.startsWith('fr'));
+    if(v) u.voice = v;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+
+// ---------- Cible : charge targets.mind sinon compile la carte dans le navigateur ----------
+async function getTarget(){
+  try{
+    const r = await fetch(MIND);
+    if(r.ok && (r.headers.get('content-type')||'').indexOf('html')<0){
+      return URL.createObjectURL(await r.blob());
+    }
+  }catch(e){}
+  const img = new Image(); img.src = CARD;
+  await img.decode();
+  const comp = new Compiler();
+  await comp.compileImageTargets([img], p => { $('go').textContent = 'Préparation… ' + Math.round(p) + '%'; });
+  const buf = await comp.exportData();
+  return URL.createObjectURL(new Blob([buf]));
+}
+
+let ready = false, mindar, targetURL, cardRatio = 1;
+(async()=>{
+  try{
+    const probe = new Image(); probe.src = CARD; await probe.decode();
+    cardRatio = probe.naturalHeight / probe.naturalWidth;
+    targetURL = await getTarget();
+    ready = true;
+    $('go').disabled = false; $('go').textContent = 'Lancer l\'expérience';
+  }catch(e){
+    $('msg').textContent = 'Erreur de préparation : ' + e.message;
+  }
+})();
+
+$('go').onclick = async () => {
+  if(!ready) return;
+  $('go').disabled = true; $('go').textContent = 'Démarrage…';
+  try{ speechSynthesis.speak(new SpeechSynthesisUtterance('')); }catch(e){}   // débloque l'audio iOS
+  try{
+    await start();
+    $('start').style.display = 'none';
+    $('hud').style.display = 'flex'; $('scan').style.display = 'block';
+  }catch(e){
+    $('msg').textContent = 'Caméra indisponible : ' + e.message + ' (la page doit être en HTTPS et la caméra autorisée).';
+    $('go').disabled = false; $('go').textContent = 'Réessayer';
+  }
+};
+
+// ---------- Scène AR ----------
+async function start(){
+  mindar = new MindARThree({container: $('ar'), imageTargetSrc: targetURL, uiLoading:'no', uiScanning:'no', uiError:'no'});
+  const {renderer, scene, camera} = mindar;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x334466, 1.6));
+  const dl = new THREE.DirectionalLight(0xffffff, 1.6); dl.position.set(0.5, 1, 2); scene.add(dl);
+
+  const anchor = mindar.addAnchor(0);     // origine = centre de la carte, largeur = 1, hauteur = cardRatio
+  const g = anchor.group;
+  const HX = 0.5, HY = cardRatio/2;
+
+  const mat = c => new THREE.MeshStandardMaterial({color:c, roughness:.35, metalness:.15});
+
+  // Centre : cube + sphère + triangle posés dessus
+  const center = new THREE.Group(); g.add(center);
+  const cube = new THREE.Mesh(new THREE.BoxGeometry(.3,.3,.3), mat(0xffb300)); cube.position.z = .15; cube.name='cube';
+  const sphere = new THREE.Mesh(new THREE.SphereGeometry(.09,32,24), mat(0x00c2a8)); sphere.position.set(-.075,0,.39); sphere.name='sphere';
+  const tri = new THREE.Mesh(new THREE.ConeGeometry(.1,.2,3), mat(0xff5a5f)); tri.rotation.x = Math.PI/2; tri.position.set(.075,0,.4); tri.name='tri';
+  center.add(cube, sphere, tri);
+
+  // Balle qui rebondit en faisant le tour des 4 côtés
+  const R = .05;
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(R,32,24), mat(0x7c4dff)); ball.name='ball'; g.add(ball);
+  const ix = HX*.84, iy = HY*.9;                      // rectangle de parcours (un peu à l'intérieur)
+  const W = 2*ix, H = 2*iy, P = 2*(W+H);
+  function onPerimeter(d){                              // d en [0,P) -> point (x,y), sens horaire
+    d = ((d % P) + P) % P;
+    if(d < W) return [-ix + d, iy];
+    d -= W; if(d < H) return [ix, iy - d];
+    d -= H; if(d < W) return [ix - d, -iy];
+    d -= W; return [-ix, -iy + d];
+  }
+
+  // Interactions : toucher une forme
+  const ray = new THREE.Raycaster(), pt = new THREE.Vector2();
+  const pulses = new Map();
+  renderer.domElement.addEventListener('pointerdown', e=>{
+    const r = renderer.domElement.getBoundingClientRect();
+    pt.set(((e.clientX-r.left)/r.width)*2-1, -((e.clientY-r.top)/r.height)*2+1);
+    ray.setFromCamera(pt, camera);
+    const hit = ray.intersectObjects([cube,sphere,tri,ball], false)[0];
+    if(!hit) return;
+    const o = hit.object;
+    pulses.set(o, performance.now());
+    o.material.color.setHSL(Math.random(),.8,.55);
+    say(LINES[o.name]);
+  });
+
+  let found = false, firstSpeech = true;
+  anchor.onTargetFound = () => {
+    found = true; $('scan').style.display='none';
+    if(firstSpeech){ firstSpeech=false; say(LINES.intro); }
+  };
+  anchor.onTargetLost = () => { found = false; $('scan').style.display='block'; };
+
+  $('bConfirm').onclick = () => say(LINES.confirm);
+  $('bRoute').onclick = () => { say(LINES.route); window.open('https://www.google.com/maps/search/?api=1&query=Bamako', '_blank'); };
+  $('bVoice').onclick = () => say(LINES.intro);
+
+  await mindar.start();
+
+  const clock = new THREE.Clock();
+  renderer.setAnimationLoop(()=>{
+    const t = clock.getElapsedTime();
+    // balle : avance sur le périmètre, rebondit (|sin|)
+    const [bx,by] = onPerimeter(t*0.55);
+    ball.position.set(bx, by, R + Math.abs(Math.sin(t*5.5))*.22);
+    // petit écrasement au contact du sol
+    const sq = 1 - .25*Math.pow(1 - Math.abs(Math.sin(t*5.5)), 6);
+    ball.scale.set(1/Math.sqrt(sq), 1/Math.sqrt(sq), sq);
+    // centre : rotation douce + sphère et triangle qui flottent
+    center.rotation.z = t*.6;
+    sphere.position.z = .39 + Math.sin(t*3)*.015;
+    tri.rotation.y = t*1.5;
+    // pulsation au toucher
+    const now = performance.now();
+    for(const [o,t0] of pulses){
+      const k = (now-t0)/450;
+      if(k>=1){ o.scale.setScalar(1); if(o!==ball) pulses.delete(o); else pulses.delete(o); continue; }
+      if(o!==ball) o.scale.setScalar(1 + .35*Math.sin(k*Math.PI));
+    }
+    renderer.render(scene, camera);
+  });
+}
+</script>
+</body>
+</html>
